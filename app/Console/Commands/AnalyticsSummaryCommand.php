@@ -7,7 +7,7 @@ use ClickHouseDB\Client;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 
-class AnalyticsSummary extends Command
+class AnalyticsSummaryCommand extends Command
 {
     protected $signature = 'analytics:summary
         {--from= : Первый день отчёта в формате YYYY-MM-DD}
