@@ -6,7 +6,7 @@ use ClickHouseDB\Client;
 use Illuminate\Database\Seeder;
 use InvalidArgumentException;
 
-class ClickHouseSeeder extends Seeder
+class ClickHousePageViewsSeeder extends Seeder
 {
     public function run(Client $client): void
     {
@@ -23,11 +23,20 @@ class ClickHouseSeeder extends Seeder
             (
                 occurred_at DateTime('UTC'),
                 path String,
-                visitor_id String
+                visitor_id String,
+                event_id Nullable(UUID)
             )
             ENGINE = MergeTree
             ORDER BY (occurred_at, path)
             SQL);
+
+        $client->write(
+            'ALTER TABLE page_views ADD COLUMN IF NOT EXISTS event_id Nullable(UUID)',
+        );
+
+        $client->write(
+            'ALTER TABLE page_views MODIFY SETTING non_replicated_deduplication_window = 1000',
+        );
 
         $batchSize = 10_000;
         $paths = ['/', '/docs', '/docs/getting-started', '/pricing', '/blog'];

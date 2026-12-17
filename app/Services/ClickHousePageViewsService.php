@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AnalyticsOutboxEvent;
+use Carbon\CarbonImmutable;
 use ClickHouseDB\Client;
 use Illuminate\Support\Collection;
 
@@ -28,5 +29,47 @@ class ClickHousePageViewsService
                 'insert_deduplication_token' => $batchId,
             ],
         );
+    }
+
+    public function rawRows(string $fromDate, string $toDate): array
+    {
+        $from = CarbonImmutable::parse($fromDate, 'UTC')->startOfDay();
+        $until = CarbonImmutable::parse($toDate, 'UTC')->startOfDay()->addDay();
+
+        return $this->clickhouse->selectWithParams(
+            <<<'SQL'
+                SELECT
+                    toDate(occurred_at) AS day,
+                    count() AS views,
+                    uniqExact(visitor_id) AS unique_visitors
+                FROM page_views
+                WHERE occurred_at >= {from:DateTime('UTC')}
+                  AND occurred_at < {until:DateTime('UTC')}
+                GROUP BY day
+                ORDER BY day
+                SQL,
+            [
+                'from' => $from->toDateTimeString(),
+                'until' => $until->toDateTimeString(),
+            ],
+        )->rows();
+    }
+
+    public function rollupRows(string $fromDate, string $toDate): array
+    {
+        return $this->clickhouse->selectWithParams(
+            <<<'SQL'
+                SELECT
+                    day,
+                    countMerge(views_state) AS views,
+                    uniqExactMerge(visitors_state) AS unique_visitors
+                FROM page_views_daily
+                WHERE day >= {from:Date}
+                  AND day <= {to:Date}
+                GROUP BY day
+                ORDER BY day
+                SQL,
+            ['from' => $fromDate, 'to' => $toDate],
+        )->rows();
     }
 }
