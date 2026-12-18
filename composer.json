@@ -7,6 +7,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "glushkovds/phpclickhouse-laravel": "^2.8",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "smi2/phpclickhouse": "^1.26"
