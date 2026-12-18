@@ -27,7 +27,7 @@ class FlushPageViewsJob implements ShouldBeUnique, ShouldQueue
         }
 
         ['batch_id' => $batchId, 'events' => $events] = $batch;
-        $pageViews->insertBatch($events, $batchId);
+        $pageViews->insertBatchV2($events, $batchId);
 
         AnalyticsOutboxEvent::query()
             ->where('batch_id', $batchId)

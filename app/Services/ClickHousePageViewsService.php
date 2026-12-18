@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AnalyticsOutboxEvent;
+use App\Models\ClickHouse\PageView;
 use Carbon\CarbonImmutable;
 use ClickHouseDB\Client;
 use Illuminate\Support\Collection;
@@ -29,6 +30,42 @@ class ClickHousePageViewsService
                 'insert_deduplication_token' => $batchId,
             ],
         );
+    }
+
+    /** @param  Collection<int, AnalyticsOutboxEvent>  $events */
+    public function insertBatchV2(Collection $events, string $batchId): void
+    {
+        if ($events->isEmpty()) {
+            return;
+        }
+
+        $rows = $events->map(fn (AnalyticsOutboxEvent $event): array => [
+            'event_id' => $event->event_id,
+            'occurred_at' => $event->occurred_at,
+            'path' => $event->path,
+            'visitor_id' => $event->visitor_id,
+        ])->all();
+
+        $settings = (new PageView)->getThisClient()->settings();
+        $insertSettings = [
+            'async_insert' => 0,
+            'insert_deduplicate' => 1,
+            'insert_deduplication_token' => $batchId,
+        ];
+
+        $previousSettings = [];
+
+        foreach ($insertSettings as $name => $value) {
+            $previousSettings[$name] = $settings->get($name);
+        }
+
+        try {
+            $settings->apply($insertSettings);
+
+            PageView::insertAssoc($rows);
+        } finally {
+            $settings->apply($previousSettings);
+        }
     }
 
     public function rawRows(string $fromDate, string $toDate): array
